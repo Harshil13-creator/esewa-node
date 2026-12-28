@@ -1,0 +1,19 @@
+{
+  "name": "esewa-node",
+  "version": "0.1.0",
+  "description": "A TypeScript/Node client for eSewa ePay v2 (Nepal's digital payment gateway) — signature generation, payment form building, and transaction status verification.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": ["esewa", "nepal", "payment-gateway", "fintech"],
+  "devDependencies": {
+    "@types/node": "^22.7.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
