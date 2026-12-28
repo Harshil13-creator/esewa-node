@@ -1,12 +1,8 @@
 import { ESEWA_ENDPOINTS } from "./payment";
 import type { EsewaConfig, StatusCheckRequest, StatusCheckResponse } from "./types";
 
-/**
- * Calls eSewa's transaction status endpoint to confirm what actually happened to a
- * transaction, independent of whatever the client reports after redirect. Always verify
- * server-side via this call before marking an order paid — never trust the success_url
- * redirect alone, since a client can hit that URL without eSewa ever having been reached.
- */
+// Confirms what actually happened to a transaction on eSewa's side. Don't trust the
+// success_url redirect alone, someone can hit that URL without ever paying.
 export async function checkTransactionStatus(
   config: EsewaConfig,
   req: StatusCheckRequest,

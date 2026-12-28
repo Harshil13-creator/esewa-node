@@ -43,8 +43,8 @@ describe("buildPaymentForm", () => {
 
   it("produces a signature consistent with the signed total_amount", () => {
     const form = buildPaymentForm(config, baseRequest);
-    // Changing total_amount (via tax) must change the signature — otherwise
-    // a client could tamper with the price after signing.
+    // Changing total_amount (via tax) must change the signature, otherwise
+    // someone could tamper with the price after signing.
     const formWithMoreTax = buildPaymentForm(config, { ...baseRequest, taxAmount: 20 });
     expect(form.signature).not.toBe(formWithMoreTax.signature);
   });

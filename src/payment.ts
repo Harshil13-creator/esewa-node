@@ -16,11 +16,8 @@ function round2(n: number): string {
   return n.toFixed(2);
 }
 
-/**
- * Builds the exact field set + signature eSewa's ePay v2 form POST requires.
- * Does not submit anything over the network — the caller renders these as
- * hidden form fields and POSTs them (or redirects) to `ESEWA_ENDPOINTS[env].form`.
- */
+// Builds the field set + signature eSewa's form POST expects. Doesn't hit the network itself,
+// the caller renders these as hidden inputs and posts them to ESEWA_ENDPOINTS[env].form
 export function buildPaymentForm(config: EsewaConfig, req: PaymentRequest): EsewaFormFields {
   if (req.amount <= 0) {
     throw new Error("amount must be greater than 0");

@@ -1,10 +1,7 @@
 import { createHmac } from "node:crypto";
 
-/**
- * eSewa ePay v2 signs a fixed, comma-separated "field=value" message with HMAC-SHA256,
- * then base64-encodes the digest. The signed fields and their order matter — eSewa
- * verifies the signature against the exact same field order on their end.
- */
+// eSewa signs a comma-separated "field=value" string with HMAC-SHA256 then base64-encodes it.
+// Field order matters here, eSewa checks the signature against the same order on their side.
 export const SIGNED_FIELD_ORDER = ["total_amount", "transaction_uuid", "product_code"] as const;
 
 export function buildSignatureMessage(
