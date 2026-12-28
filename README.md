@@ -1,99 +1,112 @@
 # esewa-node
 
-A small Node.js/TypeScript client for eSewa ePay v2, the payment gateway most Nepali e-commerce
-and SaaS products use. Covers the parts that actually trip people up when integrating eSewa by
-hand: generating the HMAC-SHA256 signature correctly, building the exact field set the payment
-form expects, verifying the transaction status server-side instead of trusting the redirect, and
-doing all the money math in integer paisa so floating point never silently drifts your totals.
+Typed Node/TypeScript client for eSewa ePay v2 — the signing, the status check,
+and the paisa rounding, so you don't have to write it from scratch every time.
 
-I built this because I was writing the same signing/verification code across different client
-projects at Inara Tech and kept copy-pasting it between repos, so I pulled it out into something
-reusable.
+I kept rewriting this same signing/verification code for different Inara Tech
+projects, so I finally pulled it into its own package. Sandbox checkout example
+included. Haven't run a real live merchant transaction through it yet, that's
+next.
 
-## Install
+## Setup
 
 ```bash
-npm install esewa-node
+npm install
+npm test
+npm run build
+npm run typecheck:examples
+npm run demo
+# http://localhost:3000
 ```
 
-## Usage
+Node 20+. Want to use it as a local package somewhere else before it's on npm?
+Run `npm pack` here, install the `.tgz` in the other project. Examples below
+assume the package is just called `esewa-node`.
 
-### 1. Build a signed payment form
+## Build a payment form
+
+Do this server-side. Keep real credentials in env vars / your secret store, not
+in code.
 
 ```ts
 import { buildPaymentForm, ESEWA_ENDPOINTS, type EsewaConfig } from "esewa-node";
 
 const config: EsewaConfig = {
-  productCode: "EPAYTEST",      // eSewa's public sandbox merchant code
-  secretKey: "8gBm/:&EnhH.1/q", // eSewa's public sandbox secret, use your real merchant key in prod
-  environment: "test",          // "live" for production
+  productCode: "EPAYTEST",
+  secretKey: "8gBm/:&EnhH.1/q", // public sandbox credential, not a real secret
+  environment: "test",
 };
 
 const form = buildPaymentForm(config, {
   amount: 100,
   taxAmount: 10,
-  transactionUuid: "order-42",  // must be unique per attempt
+  transactionUuid: "order-42", // unique per attempt
   successUrl: "https://yourapp.com/esewa/success",
   failureUrl: "https://yourapp.com/esewa/failure",
 });
 
-// render `form` as hidden inputs and POST them to:
-console.log(ESEWA_ENDPOINTS.test.form);
-// https://rc-epay.esewa.com.np/api/epay/main/v2/form
+// render `form` as hidden inputs (escape each value) and POST to
+// ESEWA_ENDPOINTS[config.environment].form
 ```
 
-### 2. Verify the transaction server-side
+Save the order ID and the expected `form.total_amount` before you redirect the
+customer. You'll need both to verify later.
+
+## Confirm a payment
+
+A redirect back to your site proves nothing by itself. Pull the order from your
+own storage and check it against what eSewa says happened:
 
 ```ts
 import { checkTransactionStatus } from "esewa-node";
 
+// these come from your saved order, never from the callback's query params
 const status = await checkTransactionStatus(config, {
   transactionUuid: "order-42",
   totalAmount: 110,
 });
 
 if (status.status === "COMPLETE") {
-  // mark the order paid
+  // record the reference, fulfill once, atomically
 }
 ```
 
-Full runnable demo (order tracking, HTML escaping, expiry) in
-[`examples/express-checkout.ts`](examples/express-checkout.ts), started with
-[`examples/demo-server.ts`](examples/demo-server.ts):
+It checks status, product code, transaction ID, amount, and reference ID before
+it hands anything back to you. If any of that is off, it throws instead of
+guessing — an order should never get marked paid on a maybe. Requests time out
+at 15s.
 
-```bash
-npx tsx examples/demo-server.ts
-# open http://localhost:3000
-```
+## Sandbox example
 
-## Why bother verifying server-side
+[`examples/express-checkout.ts`](examples/express-checkout.ts) — a fixed NPR
+100 order, saves the expected total, escapes the form, verifies against the
+saved order. Run it with `npm run demo`.
 
-eSewa redirects the customer's browser back to your `success_url` after payment, but nothing
-stops someone from hitting that URL directly without ever paying. `checkTransactionStatus` hits
-eSewa's own status endpoint so you're confirming what actually happened, not trusting the client.
+It's single-process, in-memory storage, orders die on restart or after 30
+minutes. Fine for a demo, not for anything real — a real checkout needs
+durable storage, auth, and fulfillment that can't double-fire. Still haven't
+tested this against eSewa's current live test account end to end.
 
 ## API
 
-- `buildPaymentForm(config, request)` - computes `total_amount` + the signature, returns the field set eSewa's form expects. Rejects negative, NaN, or non-finite amounts before they ever reach eSewa
-- `checkTransactionStatus(config, request)` - server-side check against eSewa's status endpoint. Validates the response shape, confirms the returned amount and transaction ID actually match what was requested, and rejects a "COMPLETE" status that's missing a reference ID
-- `generateSignature(totalAmount, transactionUuid, productCode, secretKey)` - the raw signature function if you need it directly
+- `buildPaymentForm(config, request)` — signed form fields. Rejects negative,
+  non-finite, or absurdly large amounts, and empty transaction IDs. The base
+  amount has to round to at least one paisa.
+- `checkTransactionStatus(config, request, fetchImpl?)` — checks and validates
+  a transaction. The optional fetch arg is there for tests.
+- `generateSignature(totalAmount, transactionUuid, productCode, secretKey)` —
+  if you want to build your own form fields, this is the signing piece on its
+  own.
 
-All amounts are rounded to the nearest paisa (half up) and summed as integers internally, so
-`0.1 + 0.2` comes out as `0.30`, not `0.30000000000000004`.
+Everything gets rounded before it's summed, so `1.005` → `1.01`, and `0.1` plus
+a `0.2` charge comes out to `0.30`, not something weird from float drift.
 
-## Dev
+## Tests
 
-```bash
-npm install
-npm test     # 35 tests
-npm run build
-```
-
-The signature tests check the output against an HMAC-SHA256/base64 digest computed independently
-with Node's `crypto` module, not against a live eSewa call (I only have the public sandbox key
-from their docs, not a real merchant account to test against). The money and response-validation
-tests cover the edge cases that actually bite in production: floating point drift, mismatched
-amounts, malformed or tampered status responses.
+Covers signing against Node's own crypto output, the rounding edge cases,
+bad input handling, and status-response validation. The network layer is
+mocked, so green tests mean the logic is right, not that eSewa's real gateway
+will behave exactly like the mock.
 
 ## License
 
