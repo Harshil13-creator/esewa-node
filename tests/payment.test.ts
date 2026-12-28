@@ -57,4 +57,26 @@ describe("buildPaymentForm", () => {
   it("rejects an empty transaction UUID", () => {
     expect(() => buildPaymentForm(config, { ...baseRequest, transactionUuid: "  " })).toThrow();
   });
+
+  it("rounds each decimal component half up before summing", () => {
+    const form = buildPaymentForm(config, { ...baseRequest, amount: 1.005, taxAmount: 1.005 });
+    expect(form.amount).toBe("1.01");
+    expect(form.tax_amount).toBe("1.01");
+    expect(form.total_amount).toBe("2.02");
+  });
+
+  it.each([NaN, Infinity, -Infinity, -1, 0, 0.001, Number.MAX_VALUE])("rejects invalid base amount %s", (amount) => {
+    expect(() => buildPaymentForm(config, { ...baseRequest, amount })).toThrow();
+  });
+
+  it.each(["taxAmount", "productServiceCharge", "productDeliveryCharge"] as const)("rejects invalid %s", (field) => {
+    for (const value of [-1, NaN, Infinity]) {
+      expect(() => buildPaymentForm(config, { ...baseRequest, [field]: value })).toThrow();
+    }
+  });
+
+  it("sums small decimals without floating point drift", () => {
+    const form = buildPaymentForm(config, { ...baseRequest, amount: 0.1, taxAmount: 0.2 });
+    expect(form.total_amount).toBe("0.30");
+  });
 });

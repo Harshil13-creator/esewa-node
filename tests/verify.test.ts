@@ -46,4 +46,41 @@ describe("checkTransactionStatus", () => {
       )
     ).rejects.toThrow(/HTTP 500/);
   });
+
+  it.each([
+    { product_code: "OTHER" },
+    { transaction_uuid: "another-order" },
+    { total_amount: "1.00" },
+    { total_amount: "110.001" },
+    { total_amount: "" },
+    { total_amount: null },
+    { status: "UNKNOWN" },
+    { ref_id: null },
+  ])("rejects mismatched or malformed response %j", async (override) => {
+    const body = { product_code: "EPAYTEST", transaction_uuid: "order-42", total_amount: "110.00",
+      status: "COMPLETE", ref_id: "reference-1", ...override };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(body)));
+    await expect(checkTransactionStatus(config, { transactionUuid: "order-42", totalAmount: 110 },
+      fetchMock as unknown as typeof fetch)).rejects.toThrow();
+  });
+
+  it("accepts a numeric response amount and normalizes it", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      product_code: "EPAYTEST", transaction_uuid: "order-42", total_amount: 110,
+      status: "PENDING", ref_id: null,
+    })));
+    const result = await checkTransactionStatus(config, { transactionUuid: "order-42", totalAmount: 110 },
+      fetchMock as unknown as typeof fetch);
+    expect(result.total_amount).toBe("110.00");
+    expect(result.status).toBe("PENDING");
+  });
+
+  it("rejects invalid request amounts before making a request", async () => {
+    const fetchMock = vi.fn();
+    for (const totalAmount of [NaN, Infinity, -1, 0]) {
+      await expect(checkTransactionStatus(config, { transactionUuid: "order-42", totalAmount },
+        fetchMock as unknown as typeof fetch)).rejects.toThrow();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
