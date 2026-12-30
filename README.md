@@ -84,8 +84,26 @@ saved order. Run it with `npm run demo`.
 
 It's single-process, in-memory storage, orders die on restart or after 30
 minutes. Fine for a demo, not for anything real — a real checkout needs
-durable storage, auth, and fulfillment that can't double-fire. Still haven't
-tested this against eSewa's current live test account end to end.
+durable storage, auth, and fulfillment that can't double-fire.
+
+## Going live
+
+Everything here is sandbox-tested only. Before calling this production-ready,
+the one thing left is a real transaction against eSewa's live API, not the
+rc-epay sandbox. The checklist, once there's a real merchant account to test
+with:
+
+1. Register as an eSewa merchant and get a real `productCode` and `secretKey`
+   — these are not the same as the public `EPAYTEST` sandbox credentials above.
+2. Set `environment: "live"` in `EsewaConfig`. `ESEWA_ENDPOINTS.live` already
+   points at `epay.esewa.com.np` instead of the `rc-epay`/`rc` sandbox hosts.
+3. Keep the real `secretKey` in an env var or secret store — never commit it,
+   never put it in client-side code.
+4. Run one small real payment end to end: build the form, complete the
+   payment as a customer would, then call `checkTransactionStatus` with the
+   saved order details and confirm it returns `COMPLETE` with a real `ref_id`.
+5. Update this section (and the one above) once that's done, with the date
+   and what was tested.
 
 ## API
 
