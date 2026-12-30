@@ -88,22 +88,19 @@ durable storage, auth, and fulfillment that can't double-fire.
 
 ## Going live
 
-Everything here is sandbox-tested only. Before calling this production-ready,
-the one thing left is a real transaction against eSewa's live API, not the
-rc-epay sandbox. The checklist, once there's a real merchant account to test
-with:
+Still haven't run this against eSewa's real API, only the rc-epay sandbox.
+What's actually left:
 
-1. Register as an eSewa merchant and get a real `productCode` and `secretKey`
-   — these are not the same as the public `EPAYTEST` sandbox credentials above.
-2. Set `environment: "live"` in `EsewaConfig`. `ESEWA_ENDPOINTS.live` already
-   points at `epay.esewa.com.np` instead of the `rc-epay`/`rc` sandbox hosts.
-3. Keep the real `secretKey` in an env var or secret store — never commit it,
-   never put it in client-side code.
-4. Run one small real payment end to end: build the form, complete the
-   payment as a customer would, then call `checkTransactionStatus` with the
-   saved order details and confirm it returns `COMPLETE` with a real `ref_id`.
-5. Update this section (and the one above) once that's done, with the date
-   and what was tested.
+- A real merchant account, with a `productCode`/`secretKey` that aren't the
+  `EPAYTEST` ones above.
+- `environment: "live"` in the config — `ESEWA_ENDPOINTS.live` already points
+  at `epay.esewa.com.np`, so that part's done.
+- Keep that real secret key in an env var, obviously, never in code.
+- One small real payment, start to finish — build the form, pay it like a
+  customer would, then check it comes back `COMPLETE` with a real `ref_id`.
+
+Once that's run once, this section (and the sandbox-only line above) gets
+updated and this stops being a caveat.
 
 ## API
 
